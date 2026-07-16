@@ -37,7 +37,9 @@ static String currentTimestamp() {
 void storageSaveMessage(const String& name, const String& text) {
   // Load existing messages
   File f = LittleFS.open(MESSAGES_FILE, "r");
-  DynamicJsonDocument doc(8192); // ~8KB budget; adjust if you expect many long messages
+  
+  // ArduinoJson 7: Elastic allocation, no size required
+  JsonDocument doc; 
 
   if (f) {
     DeserializationError err = deserializeJson(doc, f);
@@ -53,7 +55,8 @@ void storageSaveMessage(const String& name, const String& text) {
 
   JsonArray arr = doc.is<JsonArray>() ? doc.as<JsonArray>() : doc.to<JsonArray>();
 
-  JsonObject entry = arr.createNestedObject();
+  // ArduinoJson 7 syntax: use add<JsonObject>() instead of createNestedObject()
+  JsonObject entry = arr.add<JsonObject>(); 
   entry["name"] = name.length() > 0 ? name : "Anonymous";
   entry["text"] = text;
   entry["timestamp"] = currentTimestamp();
@@ -79,7 +82,8 @@ std::vector<Message> storageGetMessages() {
   File f = LittleFS.open(MESSAGES_FILE, "r");
   if (!f) return result;
 
-  DynamicJsonDocument doc(8192);
+  // ArduinoJson 7: Elastic allocation, no size required
+  JsonDocument doc; 
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return result;

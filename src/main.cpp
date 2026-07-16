@@ -6,18 +6,18 @@
 #include "webserver.h"
 #include "storage.h"
 
-// ---- Config ----
-// Pin assignments for Seeed Studio XIAO ESP32-S3
-// (silkscreen D-labels shown in comments; GPIO numbers per Seeed's official pinout diagram)
-#define EPD_CS_PIN       8    // D9  -> e-paper CS
-#define EPD_DC_PIN       1    // D0  -> e-paper DC
-#define EPD_RST_PIN      2    // D1  -> e-paper RST
-#define EPD_BUSY_PIN     3    // D2  -> e-paper BUSY
-// SPI CLK/MOSI use the XIAO's hardware SPI pins automatically (D8/D10 -> GPIO7/GPIO9)
+// Corrected Pin assignments for Seeed Studio XIAO ESP32-S3
+#define EPD_CS_PIN       10   // D9  -> GPIO 10 (Hardware SPI CS target)
+#define EPD_DC_PIN       1    // D0  -> GPIO 1 (Data/Command)
+#define EPD_RST_PIN      2    // D1  -> GPIO 2 (Reset)
+#define EPD_BUSY_PIN     3    // D2  -> GPIO 3 (Busy)
 
-#define TOUCH_NEXT_PIN   4    // D3 (GPIO4, TOUCH4) -> cycle status forward
-#define TOUCH_MSG_PIN    5    // D4 (GPIO5, TOUCH5) -> leave-a-message mode
-#define TOUCH_THRESHOLD  40000   // tune per your pad; lower = more sensitive
+#define TOUCH_NEXT_PIN   4    // D3  -> GPIO 4 (Touch Channel 4)
+#define TOUCH_MSG_PIN    5    // D4  -> GPIO 5 (Touch Channel 5)
+
+// Threshold for S3 touch sleep. Lower = more sensitive.
+#define TOUCH_SLEEP_THRESHOLD 35000 
+
 #define WIFI_SSID        "REDACTED_WIFI_SSID"
 #define WIFI_PASS        "REDACTED_WIFI_PASSWORD"
 #define AWAKE_TIMEOUT_MS 120000  // stay awake 2 min after activity before sleeping
@@ -45,12 +45,11 @@ void goToSleep() {
   }
   displaySleep(); // put e-paper into deep sleep per datasheet Command 0x10
 
-  // Wake on either touch pad going active
-  touchAttachInterrupt(TOUCH_NEXT_PIN, NULL, TOUCH_THRESHOLD);
-  touchAttachInterrupt(TOUCH_MSG_PIN, NULL, TOUCH_THRESHOLD);
-  esp_sleep_enable_touchpad_wakeup();
+  // ESP32-S3 only supports waking on 1 touchpad from deep sleep.
+  // Set TOUCH_NEXT_PIN (GPIO 4) to wake the sign up and advance status.
+  touchSleepWakeUpEnable(TOUCH_NEXT_PIN, TOUCH_SLEEP_THRESHOLD);
 
-  // Also wake periodically to allow app-based status changes to be picked up
+  // Wake periodically to check for remote status changes
   esp_sleep_enable_timer_wakeup(30ULL * 60 * 1000000); // 30 min
 
   esp_deep_sleep_start();
@@ -65,23 +64,16 @@ void setup() {
   Serial.begin(115200);
   storageInit();
   displayInit();
+  touchInit();
 
   esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   wakeStart = millis();
 
   if (cause == ESP_SLEEP_WAKEUP_TOUCHPAD) {
-    touch_pad_t pad = esp_sleep_get_touchpad_wakeup_status();
-    if (pad == (touch_pad_t)TOUCH_NEXT_PIN) {
-      currentStatusIndex = (currentStatusIndex + 1) % STATUS_COUNT;
-      renderCurrentStatus(false);
-    } else if (pad == (touch_pad_t)TOUCH_MSG_PIN) {
-      // Visitor wants to leave a message — bring up WiFi + QR
-      connectWiFi();
-      if (wifiActive) {
-        startWebServer();
-        renderCurrentStatus(true);
-      }
-    }
+    // Since deep sleep touch wakeup is only active on TOUCH_NEXT_PIN,
+    // we know it was a status cycle press! Advance status immediately.
+    currentStatusIndex = (currentStatusIndex + 1) % STATUS_COUNT;
+    renderCurrentStatus(false);
   } else {
     // Power-on / timer wake / reset
     connectWiFi();
@@ -93,12 +85,29 @@ void setup() {
 }
 
 void loop() {
-  // Web server (if active) handles requests asynchronously.
-  // Check for a pending status change pushed via the app.
+  // Active touch polling while awake (both buttons work!)
+  int activeTouch = touchPollActive();
+  if (activeTouch == 1) {
+    currentStatusIndex = (currentStatusIndex + 1) % STATUS_COUNT;
+    renderCurrentStatus(false);
+    wakeStart = millis(); // reset awake timer
+  } else if (activeTouch == 2) {
+    // Visitor wants to leave a message — bring up WiFi + QR code
+    if (!wifiActive) {
+      connectWiFi();
+      if (wifiActive) startWebServer();
+    }
+    if (wifiActive) {
+      renderCurrentStatus(true);
+    }
+    wakeStart = millis(); // reset awake timer
+  }
+
+  // Check for a remote status change pushed via web interface
   if (wifiActive && webserverHasStatusChange()) {
     currentStatusIndex = webserverConsumeStatusChange();
     renderCurrentStatus(false);
-    wakeStart = millis(); // reset inactivity timer
+    wakeStart = millis(); // reset awake timer
   }
 
   // Force a refresh every 24h even with no interaction (anti-ghosting, per datasheet Section 16)

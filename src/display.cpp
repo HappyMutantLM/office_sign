@@ -6,7 +6,7 @@
 #include <qrcode.h> // https://github.com/ricmoo/QRCode
 
 // Pin assignments per door_sign.ino config block (Seeed XIAO ESP32-S3)
-#define EPD_CS_PIN     8
+#define EPD_CS_PIN     10
 #define EPD_DC_PIN     1
 #define EPD_RST_PIN    2
 #define EPD_BUSY_PIN   3
