@@ -29,3 +29,15 @@
 #define EPD_SCK_PIN    D8
 #define EPD_MISO_PIN   D9   // not used by the panel, but SPI.begin() wants a value
 #define EPD_MOSI_PIN   D10
+
+// Set to 0 to bypass BUSY-pin polling entirely. GxEPD2_EPD::_waitWhileBusy()
+// (GxEPD2_EPD.cpp) only reads the BUSY GPIO when busy >= 0; passed -1, it
+// falls back to a fixed delay instead (1200ms for a full refresh, per
+// GxEPD2_420_GDEY042T81.h's full_refresh_time). Workaround for a BUSY line
+// (D3) that reads stuck HIGH the whole 10s timeout ("Busy Timeout!" /
+// "_Update_Full : 100010xx" in the serial log - 10,000,000us is this
+// driver's exact configured _busy_timeout, so that log is BUSY never
+// dropping LOW, not a coincidence). Flip back to 1 once D3's solder joint
+// is confirmed good with a meter - polling is more robust than a fixed
+// delay if the wire is actually fine.
+#define EPD_BUSY_POLLING_ENABLED 0

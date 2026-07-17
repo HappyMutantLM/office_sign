@@ -13,7 +13,8 @@
 // was confirmed against the panel's own datasheet and against this
 // project's own hardware testing (EPDTest.ino, working build).
 GxEPD2_BW<GxEPD2_420_GDEY042T81, GxEPD2_420_GDEY042T81::HEIGHT> display(
-  GxEPD2_420_GDEY042T81(/*CS=*/EPD_CS_PIN, /*DC=*/EPD_DC_PIN, /*RST=*/EPD_RST_PIN, /*BUSY=*/EPD_BUSY_PIN)
+  GxEPD2_420_GDEY042T81(/*CS=*/EPD_CS_PIN, /*DC=*/EPD_DC_PIN, /*RST=*/EPD_RST_PIN,
+                         /*BUSY=*/EPD_BUSY_POLLING_ENABLED ? EPD_BUSY_PIN : -1)
 );
 
 static const char* HEADER_NAME_TITLE = "Leila Mureebe, MD — CHIO"; // customize me
