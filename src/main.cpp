@@ -1,4 +1,5 @@
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <esp_sleep.h>
 #include "config.h"
 #include "statuses.h"
@@ -17,6 +18,7 @@ RTC_DATA_ATTR int currentStatusIndex = 0;
 
 unsigned long wakeStart = 0;
 bool wifiActive = false;
+static bool mdnsStarted = false;
 
 void connectWiFi() {
   WiFi.begin(WIFI_SSID, WIFI_PASS);
@@ -25,6 +27,22 @@ void connectWiFi() {
     delay(200);
   }
   wifiActive = (WiFi.status() == WL_CONNECTED);
+
+  if (wifiActive) {
+    Serial.print("Connected, IP address: ");
+    Serial.println(WiFi.localIP());
+
+    // MDNS.begin() only needs to run once per boot - WiFi reconnecting
+    // (e.g. after the msg pad wakes it back up) doesn't need a repeat call.
+    if (!mdnsStarted) {
+      if (MDNS.begin("doorsign")) {
+        Serial.println("mDNS ready: http://doorsign.local");
+        mdnsStarted = true;
+      } else {
+        Serial.println("mDNS setup failed");
+      }
+    }
+  }
 }
 
 void goToSleep() {
