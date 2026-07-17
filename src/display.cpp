@@ -1,27 +1,29 @@
 #include "display.h"
+#include <SPI.h>
 #include <GxEPD2_BW.h>
 #include <Fonts/FreeSansBold9pt7b.h>
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <Fonts/FreeSans9pt7b.h>
 #include <qrcode.h> // https://github.com/ricmoo/QRCode
+#include "config.h"
 
-// Pin assignments per door_sign.ino config block (Seeed XIAO ESP32-S3)
-#define EPD_CS_PIN     10
-#define EPD_DC_PIN     1
-#define EPD_RST_PIN    2
-#define EPD_BUSY_PIN   3
-
-// GxEPD2_420 covers the SSD1683-family 400x300 controller used by
-// the Waveshare 4.2" e-Paper V2 (confirmed against datasheet Section 7
-// command table — 0x01/0x11/0x44/0x45/0x3C/0x24/0x26/0x20/0x22/0x10
-// all match the GxEPD2_420 driver's expected command set).
-GxEPD2_BW<GxEPD2_420, GxEPD2_420::HEIGHT> display(
-  GxEPD2_420(/*CS=*/EPD_CS_PIN, /*DC=*/EPD_DC_PIN, /*RST=*/EPD_RST_PIN, /*BUSY=*/EPD_BUSY_PIN)
+// GxEPD2_420_GDEY042T81 is the correct driver for the Waveshare 4.2"
+// e-Paper V2 module - that panel/controller pair is SSD1683 (GDEY042T81),
+// not the plain GxEPD2_420 (UC8176/V1) driver. Using the wrong one here
+// was confirmed against the panel's own datasheet and against this
+// project's own hardware testing (EPDTest.ino, working build).
+GxEPD2_BW<GxEPD2_420_GDEY042T81, GxEPD2_420_GDEY042T81::HEIGHT> display(
+  GxEPD2_420_GDEY042T81(/*CS=*/EPD_CS_PIN, /*DC=*/EPD_DC_PIN, /*RST=*/EPD_RST_PIN, /*BUSY=*/EPD_BUSY_PIN)
 );
 
 static const char* HEADER_NAME_TITLE = "Your Name — Your Title"; // customize me
 
 void displayInit() {
+  // Explicit SPI.begin() with the panel's actual SCK/MISO/MOSI/CS pins -
+  // without this, SPI falls back to board defaults that don't necessarily
+  // match how the panel is wired.
+  SPI.begin(EPD_SCK_PIN, EPD_MISO_PIN, EPD_MOSI_PIN, EPD_CS_PIN);
+
   // GxEPD2's init() performs the datasheet's Section 13.1 sequence
   // internally: HW reset -> wait BUSY low -> SW reset (0x12) ->
   // gate driver output (0x01) -> RAM size (0x11/0x44/0x45) ->

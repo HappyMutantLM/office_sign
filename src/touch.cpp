@@ -1,10 +1,5 @@
 #include "touch.h"
-
-// Must match the #defines in main.cpp exactly (kept in sync manually
-// until pins move into a shared config.h).
-#define TOUCH_NEXT_PIN   4
-#define TOUCH_MSG_PIN    5
-#define TOUCH_THRESHOLD  40000
+#include "config.h"
 
 // Debounce state
 static unsigned long lastNextTrigger = 0;

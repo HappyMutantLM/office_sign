@@ -22,5 +22,8 @@ static const Status STATUS_LIST[] = {
 
 static const int STATUS_COUNT = sizeof(STATUS_LIST) / sizeof(Status);
 
-// Persisted current index (survives deep sleep via RTC memory)
-RTC_DATA_ATTR static int currentStatusIndex = 0;
+// Persisted current index (survives deep sleep via RTC memory).
+// Declared here, defined once in main.cpp - `static` at header scope would
+// give every .cpp that includes this its own private copy instead of one
+// shared variable, which defeats the point of RTC_DATA_ATTR persistence.
+extern RTC_DATA_ATTR int currentStatusIndex;
