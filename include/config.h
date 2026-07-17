@@ -35,6 +35,10 @@
 #define TOUCH_MSG_PIN    D5
 
 // touchRead() reads LOWER as capacitance increases (finger present).
-// Tune per your actual pad/finger/humidity - same value used everywhere
-// (active polling and deep-sleep wake) so behavior doesn't drift between the two.
-#define TOUCH_THRESHOLD  35000
+// Untouched baseline measured on this exact board (TouchPadTest.ino,
+// earlier calibration run) was ~14,757 - the old value of 35000 was
+// above that baseline, so the pad read as "touched" permanently, which
+// is what caused the continuous auto-cycling. 8000 gives headroom below
+// the known baseline; re-tune from the live boot printout below if a
+// real touch still doesn't register or if it still free-runs.
+#define TOUCH_THRESHOLD  8000
