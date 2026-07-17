@@ -7,9 +7,8 @@
 #include "touch.h"
 #include "webserver.h"
 #include "storage.h"
+#include "secrets.h" // defines WIFI_SSID / WIFI_PASS - gitignored, copy from secrets.h.example
 
-#define WIFI_SSID        "REDACTED_WIFI_SSID"
-#define WIFI_PASS        "REDACTED_WIFI_PASSWORD"
 #define AWAKE_TIMEOUT_MS 120000  // stay awake 2 min after activity before sleeping
 #define FORCE_REFRESH_HOURS 24   // per datasheet precaution: refresh at least daily
 
@@ -42,6 +41,14 @@ void connectWiFi() {
         Serial.println("mDNS setup failed");
       }
     }
+
+    // Sync real time over NTP so message timestamps (storage.cpp) are
+    // meaningful. Without this, time(nullptr) just free-runs from an
+    // arbitrary post-boot value and can eventually drift past storage.cpp's
+    // "synced yet?" sentinel and stamp messages with bogus 1970-ish dates.
+    // Non-blocking-ish: getLocalTime() below (called from storage.cpp) will
+    // simply report "not synced" until this completes in the background.
+    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
   }
 }
 

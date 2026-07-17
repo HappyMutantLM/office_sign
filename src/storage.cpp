@@ -22,13 +22,17 @@ void storageInit() {
 }
 
 static String currentTimestamp() {
-  time_t now = time(nullptr);
-  if (now < 100000) {
-    // Time not synced yet (no NTP) — fall back to millis-based marker
+  // getLocalTime() checks time(nullptr) against a fixed absolute sentinel
+  // (a 2017-ish Unix timestamp) rather than a boot-relative threshold, so
+  // it correctly reports "not synced" even after long uptimes - a plain
+  // "now < 100000" check would eventually drift past that and start
+  // stamping messages with bogus 1970-ish dates once free-running time()
+  // (no NTP) exceeded ~27.7 hours of accumulated value.
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 10)) {
+    // Time not synced yet (NTP hasn't completed) — fall back to millis-based marker
     return "uptime:" + String(millis() / 1000) + "s";
   }
-  struct tm timeinfo;
-  localtime_r(&now, &timeinfo);
   char buf[32];
   strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &timeinfo);
   return String(buf);

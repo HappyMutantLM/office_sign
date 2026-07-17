@@ -8,8 +8,33 @@
 static AsyncWebServer server(80);
 static volatile int pendingStatusChange = -1;
 
+static const size_t MAX_NAME_LEN = 60;
+static const size_t MAX_MSG_LEN  = 300;
+
 String getDeviceIP() {
   return WiFi.localIP().toString();
+}
+
+// Visitor-submitted name/text end up echoed back verbatim on /messages.
+// Without escaping, a visitor could submit "<script>...</script>" (or a
+// form auto-posting to /set-status) as their message and have it execute
+// in whoever's browser later opens /messages - stored XSS with a
+// self-CSRF path onto the unauthenticated /set-status endpoint.
+static String htmlEscape(const String& in) {
+  String out;
+  out.reserve(in.length());
+  for (size_t i = 0; i < in.length(); i++) {
+    char c = in[i];
+    switch (c) {
+      case '&':  out += "&amp;";  break;
+      case '<':  out += "&lt;";   break;
+      case '>':  out += "&gt;";   break;
+      case '"':  out += "&quot;"; break;
+      case '\'': out += "&#39;";  break;
+      default:   out += c;        break;
+    }
+  }
+  return out;
 }
 
 void startWebServer() {
@@ -49,6 +74,12 @@ void startWebServer() {
   server.on("/leave-message", HTTP_POST, [](AsyncWebServerRequest* request) {
     String name = request->hasParam("name", true) ? request->getParam("name", true)->value() : "Anonymous";
     String msg  = request->hasParam("msg", true)  ? request->getParam("msg", true)->value()  : "";
+
+    // Cap lengths so a visitor can't flood the 50-message cap with a
+    // handful of giant submissions, or bloat the stored JSON file.
+    if (name.length() > MAX_NAME_LEN) name = name.substring(0, MAX_NAME_LEN);
+    if (msg.length() > MAX_MSG_LEN)   msg  = msg.substring(0, MAX_MSG_LEN);
+
     storageSaveMessage(name, msg);
     request->send(200, "text/html", "<html><body style='font-family:sans-serif'>"
                                      "<h3>Thanks! Your message was left.</h3></body></html>");
@@ -58,7 +89,9 @@ void startWebServer() {
   server.on("/messages", HTTP_GET, [](AsyncWebServerRequest* request) {
     String html = "<html><body style='font-family:sans-serif'><h3>Messages</h3><ul>";
     for (auto& m : storageGetMessages()) {
-      html += "<li><b>" + m.name + "</b> (" + m.timestamp + "): " + m.text + "</li>";
+      // Escape visitor-controlled fields before embedding in HTML (see
+      // htmlEscape() above for why - this closes a stored-XSS hole).
+      html += "<li><b>" + htmlEscape(m.name) + "</b> (" + htmlEscape(m.timestamp) + "): " + htmlEscape(m.text) + "</li>";
     }
     html += "</ul></body></html>";
     request->send(200, "text/html", html);

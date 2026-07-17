@@ -38,7 +38,16 @@ void displayInit() {
 static void drawQRCode(const String& url, int originX, int originY, int moduleSize) {
   QRCode qrcode;
   uint8_t qrcodeData[qrcode_getBufferSize(4)]; // version 4 QR handles a typical local IP URL comfortably
-  qrcode_initText(&qrcode, qrcodeData, 4, ECC_LOW, url.c_str());
+
+  // qrcode_initText returns non-zero if the text doesn't fit the chosen
+  // version - e.g. if the URL scheme changes later (hostname instead of
+  // IP, longer path, etc.) and outgrows version 4's ~78 byte capacity at
+  // ECC_LOW. Bail out rather than rendering whatever half-built matrix
+  // is left in qrcodeData.
+  if (qrcode_initText(&qrcode, qrcodeData, 4, ECC_LOW, url.c_str()) != 0) {
+    Serial.println("QR code generation failed - URL too long for version 4");
+    return;
+  }
 
   for (uint8_t y = 0; y < qrcode.size; y++) {
     for (uint8_t x = 0; x < qrcode.size; x++) {
