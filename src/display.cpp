@@ -16,7 +16,7 @@ GxEPD2_BW<GxEPD2_420_GDEY042T81, GxEPD2_420_GDEY042T81::HEIGHT> display(
   GxEPD2_420_GDEY042T81(/*CS=*/EPD_CS_PIN, /*DC=*/EPD_DC_PIN, /*RST=*/EPD_RST_PIN, /*BUSY=*/EPD_BUSY_PIN)
 );
 
-static const char* HEADER_NAME_TITLE = "Your Name — Your Title"; // customize me
+static const char* HEADER_NAME_TITLE = "Leila Mureebe, MD — CHIO"; // customize me
 
 void displayInit() {
   // Explicit SPI.begin() with the panel's actual SCK/MISO/MOSI/CS pins -

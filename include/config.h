@@ -31,14 +31,22 @@
 #define EPD_MOSI_PIN   D10
 
 // Touch pads
+// Set to 1 once the pads are physically wired AND you've run
+// TouchPadTest.ino to get a real baseline/touched reading for
+// TOUCH_THRESHOLD below. Floating (unwired) touch pins read as
+// noisy/near-zero, which trips any threshold just like a permanent
+// touch would - that's what was causing the display to auto-cycle.
+#define TOUCH_ENABLED    0
+
 #define TOUCH_NEXT_PIN   D4
 #define TOUCH_MSG_PIN    D5
 
 // touchRead() reads LOWER as capacitance increases (finger present).
-// Untouched baseline measured on this exact board (TouchPadTest.ino,
-// earlier calibration run) was ~14,757 - the old value of 35000 was
-// above that baseline, so the pad read as "touched" permanently, which
-// is what caused the continuous auto-cycling. 8000 gives headroom below
-// the known baseline; re-tune from the live boot printout below if a
-// real touch still doesn't register or if it still free-runs.
+// PLACEHOLDER - no calibration has been run on this build yet. Once the
+// pads are wired, run TouchPadTest.ino, note the untouched baseline and
+// a real touched reading, then set this roughly halfway between them
+// (with enough margin that neither value is close to the line). Do not
+// flip TOUCH_ENABLED to 1 until this is set from real numbers - the old
+// value of 35000 was picked without checking against a measured
+// baseline, which is what caused the display to auto-cycle nonstop.
 #define TOUCH_THRESHOLD  8000
