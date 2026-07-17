@@ -4,7 +4,6 @@
 #include "config.h"
 #include "statuses.h"
 #include "display.h"
-#include "touch.h"
 #include "webserver.h"
 #include "storage.h"
 #include "secrets.h" // defines WIFI_SSID / WIFI_PASS - gitignored, copy from secrets.h.example
@@ -32,7 +31,7 @@ void connectWiFi() {
     Serial.println(WiFi.localIP());
 
     // MDNS.begin() only needs to run once per boot - WiFi reconnecting
-    // (e.g. after the msg pad wakes it back up) doesn't need a repeat call.
+    // after a timer wakeup doesn't need a repeat call.
     if (!mdnsStarted) {
       if (MDNS.begin("doorsign")) {
         Serial.println("mDNS ready: http://doorsign.local");
@@ -60,12 +59,6 @@ void goToSleep() {
   }
   displaySleep(); // put e-paper into deep sleep per datasheet Command 0x10
 
-#if TOUCH_ENABLED
-  // ESP32-S3 only supports waking on 1 touchpad from deep sleep.
-  // Set TOUCH_NEXT_PIN (GPIO 4) to wake the sign up and advance status.
-  touchSleepWakeUpEnable(TOUCH_NEXT_PIN, TOUCH_THRESHOLD);
-#endif
-
   // Wake periodically to check for remote status changes
   esp_sleep_enable_timer_wakeup(30ULL * 60 * 1000000); // 30 min
 
@@ -81,53 +74,18 @@ void setup() {
   Serial.begin(115200);
   storageInit();
   displayInit();
-#if TOUCH_ENABLED
-  touchInit();
-#endif
 
-  esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   wakeStart = millis();
 
-#if TOUCH_ENABLED
-  if (cause == ESP_SLEEP_WAKEUP_TOUCHPAD) {
-    // Since deep sleep touch wakeup is only active on TOUCH_NEXT_PIN,
-    // we know it was a status cycle press! Advance status immediately.
-    currentStatusIndex = (currentStatusIndex + 1) % STATUS_COUNT;
-    renderCurrentStatus(false);
-  } else
-#endif
-  {
-    // Power-on / timer wake / reset (also the only path while
-    // TOUCH_ENABLED is 0, since nothing configures a touchpad wake source)
-    connectWiFi();
-    if (wifiActive) startWebServer();
-    renderCurrentStatus(false);
-  }
+  // Power-on / timer wake / reset - status changes come from the web UI.
+  connectWiFi();
+  if (wifiActive) startWebServer();
+  renderCurrentStatus(false);
 
   lastRefreshEpoch = time(nullptr);
 }
 
 void loop() {
-#if TOUCH_ENABLED
-  // Active touch polling while awake (both buttons work!)
-  int activeTouch = touchPollActive();
-  if (activeTouch == 1) {
-    currentStatusIndex = (currentStatusIndex + 1) % STATUS_COUNT;
-    renderCurrentStatus(false);
-    wakeStart = millis(); // reset awake timer
-  } else if (activeTouch == 2) {
-    // Visitor wants to leave a message — bring up WiFi + QR code
-    if (!wifiActive) {
-      connectWiFi();
-      if (wifiActive) startWebServer();
-    }
-    if (wifiActive) {
-      renderCurrentStatus(true);
-    }
-    wakeStart = millis(); // reset awake timer
-  }
-#endif
-
   // Check for a remote status change pushed via web interface
   if (wifiActive && webserverHasStatusChange()) {
     currentStatusIndex = webserverConsumeStatusChange();
